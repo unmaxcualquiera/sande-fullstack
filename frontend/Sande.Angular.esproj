@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.VisualStudio.JavaScript.Sdk/1.0.7204101">
+  <PropertyGroup>
+    <StartupCommand>cmd.exe /d /c angular-vs.cmd serve --open</StartupCommand>
+    <ShouldRunNpmInstall>false</ShouldRunNpmInstall>
+    <ShouldRunBuildScript>false</ShouldRunBuildScript>
+    <BuildCommand>cmd.exe /d /c angular-vs.cmd build</BuildCommand>
+    <BuildOutputFolder>$(MSBuildProjectDirectory)\dist\sande\browser</BuildOutputFolder>
+  </PropertyGroup>
+</Project>

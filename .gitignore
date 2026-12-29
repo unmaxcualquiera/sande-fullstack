@@ -6,6 +6,7 @@
 .vs/
 .idea/
 *.user
+Inicio/Properties/launchSettings.json
 .env
 appsettings.*.local.json
 *.log

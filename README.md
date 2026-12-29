@@ -2,16 +2,52 @@
 
 Angular 21 consulta una API REST de ASP.NET Core 10. Solo la API accede a SQL Server. La entrega incluye una demo para SQL Server Express con datos sintéticos y una instalación independiente del módulo para un catálogo compatible. Los identificadores de RC506 reproducen la prueba técnica.
 
-## Ejecutar desde GitHub
+## Ejecutar el frontend y el backend con F5 en Visual Studio 2022
 
-En Windows se necesitan Git, el SDK de .NET 10, Node.js 24, pnpm 11, SQL Server Express y `sqlcmd`. El ejemplo usa la instancia local `.\SQLEXPRESS03` con autenticación de Windows. Para otra instancia revisa [Base de datos local](#base-de-datos-local).
+Abre [Sande.sln](Sande.sln) en Visual Studio 2022, elige **Sande.Inicio** como proyecto de inicio y pulsa **F5**. Una sola sesión inicia la API de .NET 10 y el servidor de desarrollo de Angular 21. El navegador se abre cuando ambos responden y la API puede consultar SQL Server.
 
-Desde PowerShell, con permisos para crear la base local, ejecuta los siguientes comandos. Si descargaste el código fuente de GitHub como ZIP, descomprímelo y empieza en la carpeta que contiene este README, omitiendo los dos primeros comandos.
+### Preparación inicial en Windows x64
+
+- Visual Studio 2022 con **Desarrollo de ASP.NET y web** y las herramientas de JavaScript y TypeScript. La versión probada es 17.13.
+- SDK de .NET 9 (9.0.2xx o una banda posterior de .NET 9 compatible con tu Visual Studio) y runtime de .NET 8 para el lanzador. La API requiere el **SDK de .NET 10**.
+- Node.js 24 y pnpm 11 disponibles en `PATH`. Reinicia Visual Studio si los acabas de instalar.
+- SQL Server Express con autenticación de Windows y `sqlcmd` para crear la base de demostración.
+
+Clona el proyecto desde PowerShell. Si descargaste el ZIP de GitHub, descomprímelo y abre PowerShell en la carpeta que contiene `Sande.sln`.
 
 ```powershell
 git clone https://github.com/unmaxcualquiera/sande-fullstack.git
 Set-Location sande-fullstack
+```
+
+Si aún no tienes la base local `SandeDemo`, créala una vez con una cuenta que tenga permiso para crear bases de datos.
+
+```powershell
 .\database\Crear-Demo.ps1 -Servidor '.\SQLEXPRESS03'
+```
+
+Si tu instancia se llama `.\SQLEXPRESS`, usa ese nombre en el comando y configura `SANDE_SERVIDOR` en el [perfil del lanzador](VisualStudio2022.md#otra-instancia-de-sql-server-express). F5 utiliza la demo existente y conserva sus datos.
+
+### Iniciar y detener los dos proyectos
+
+1. Abre **Sande.sln** desde la raíz en Visual Studio 2022 y espera a que se restauren los paquetes. Selecciona la configuración **Debug**.
+2. En el Explorador de soluciones, haz clic derecho en **Sande.Inicio** y selecciona **Establecer como proyecto de inicio**. Basta con hacerlo una vez.
+3. Pulsa **F5**. El lanzador compila la API con el SDK de .NET 10, comprueba SQL Server e inicia Angular. En el primer arranque instala las dependencias con pnpm si faltan. La consola muestra el progreso.
+4. Comprueba que aparezcan **D-OTERO D** y **ENERPAC** en la grilla. Una demo nueva muestra seis productos. Si ya se unificó RC506-O con RC506, muestra cinco.
+5. Pulsa **Mayús+F5** para detener ambos servicios. Angular recarga los cambios del frontend. Para recompilar el backend, detén la sesión y pulsa **F5** otra vez.
+
+| Servicio con F5 | Dirección local |
+| --- | --- |
+| Angular | [http://127.0.0.1:4202/](http://127.0.0.1:4202/) |
+| API .NET 10 | [Contrato OpenAPI](http://127.0.0.1:5082/openapi/v1.json) · [Consulta de proveedores](http://127.0.0.1:5082/api/proveedores?q=OTERO) |
+
+**Depuración.** Visual Studio 2022 conecta el depurador a `Sande.Inicio` (.NET 8). La API se ejecuta en un proceso independiente de .NET 10. Para usar puntos de interrupción directamente en el backend, abre [backend/Sande.slnx](backend/Sande.slnx) en Visual Studio 2026. La [guía de Visual Studio 2022](VisualStudio2022.md) explica cómo comprobar el proxy y resolver problemas de arranque.
+
+## Ejecutar desde GitHub
+
+Para usar **PowerShell sin Visual Studio**, prepara el código y la base como se indica arriba. Esta modalidad requiere el SDK de .NET 10, Node.js 24 y pnpm 11. Desde la raíz, compila la API y Angular e inicia la vista previa en los puertos **5080** y **4200**.
+
+```powershell
 Set-Location backend
 dotnet restore Sande.slnx --locked-mode
 dotnet publish Sande.Api -c Release --no-restore -o ../demo/api
@@ -28,7 +64,7 @@ En una demo nueva, busca **RC506** en la columna **Código N** de **RC506-O**, s
 
 ## Iniciar desde el paquete precompilado opcional
 
-Esta opción se aplica únicamente al paquete precompilado distribuido por separado. La descarga de código de GitHub requiere los pasos de compilación anteriores. Extrae el paquete y abre la carpeta **Sande**. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows.
+Esta opción se aplica únicamente al paquete precompilado distribuido por separado. Extrae el paquete y abre la carpeta **Sande**. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows.
 
 - **En un equipo nuevo**, prepara la base siguiendo [Base de datos local](#base-de-datos-local). El nombre de instancia predeterminado es `.\SQLEXPRESS03`. Si usas otra instancia, configura también la conexión de la API.
 - **En una instalación anterior**, sigue [Actualizar una demo existente](#actualizar-una-demo-existente). El instalador de datos conserva el procedimiento de las bases ya creadas.
@@ -47,11 +83,12 @@ Para un segundo ejemplo usa RC1010-O y RC1010. El destino comienza sin fila de e
 
 | Ubicación | Función |
 | --- | --- |
+| [Sande.sln](Sande.sln) y [Inicio](Inicio) | Solución de Visual Studio 2022 y lanzador de los dos servicios con F5. |
 | [frontend](frontend) | Angular standalone, HttpClient, RxJS, controles de búsqueda, confirmación y revisión de lotes. |
 | [backend](backend) | Solución .NET 10, Minimal APIs, Dapper y Microsoft.Data.SqlClient. |
 | [database](database) | Esquema local, vista, instalador independiente, tipo de tabla, procedimiento transaccional, datos y consulta de control. |
 | [docs/openapi.json](docs/openapi.json) | Contrato OpenAPI exportado de la API en ejecución. |
-| [backend/Sande.Api/Sande.http](backend/Sande.Api/Sande.http) | Ejemplos de las cinco solicitudes. El POST modifica la base. |
+| [backend/Sande.Api/Sande.http](backend/Sande.Api/Sande.http) | Ejemplos de las cinco solicitudes con F5. Para la ejecución por consola cambia el puerto de 5082 a 5080. El POST modifica la base. |
 | [tests](tests) | Pruebas de integración y prueba opcional con Chrome. |
 
 El paquete precompilado incluye `Sande.bundle` con el historial hasta la revisión compilada. Las compilaciones y los informes de la entrega quedan fuera del historial. Los cambios en la base de datos tampoco se guardan en Git.
@@ -70,7 +107,7 @@ En PowerShell ejecuta el siguiente comando con una cuenta que pueda crear la bas
 
 El instalador solo admite instancias locales con nombre. Crea una base nueva y ejecuta los archivos 01, 02 y 03 en orden. Si encuentra una instalación completa conserva los datos. Ante una base no reconocida se detiene. No ejecutes los scripts de creación sobre un catálogo existente.
 
-Para usar la instancia `.\SQLEXPRESS`, reemplaza también el nombre de instancia en el comando anterior y configura esta variable en la misma consola desde la que ejecutarás el backend o el lanzador.
+Para usar la instancia `.\SQLEXPRESS`, reemplaza el nombre de instancia en el comando anterior. Si usas F5, configura [la instancia del lanzador](VisualStudio2022.md#otra-instancia-de-sql-server-express). Para iniciar la API por consola o con `Iniciar.cmd`, configura esta variable en la misma consola.
 
 ```powershell
 $env:ConnectionStrings__Sande = 'Server=.\SQLEXPRESS;Database=SandeDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
@@ -134,7 +171,7 @@ Abre [Angular en el puerto 4200](http://localhost:4200/). El proxy de desarrollo
 
 ### Regenerar la vista previa a partir del código
 
-Las compilaciones se incluyen en el ZIP y quedan fuera de Git. Al clonar el repositorio o cambiar el código, regenera ambos proyectos antes de volver a utilizar Iniciar.cmd.
+Las compilaciones se incluyen en el paquete precompilado y quedan fuera de Git. Al clonar el repositorio o cambiar el código, regenera ambos proyectos antes de volver a utilizar Iniciar.cmd.
 
 ```powershell
 Set-Location backend

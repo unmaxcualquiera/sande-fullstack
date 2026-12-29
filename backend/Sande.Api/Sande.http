@@ -1,4 +1,5 @@
-@url = http://localhost:5080/api
+# F5 usa el puerto 5082. Para la ejecución por consola cambia la URL a http://localhost:5080/api
+@url = http://127.0.0.1:5082/api
 
 ### Proveedor del ejemplo
 GET {{url}}/proveedores?q=OTERO

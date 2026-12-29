@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Solo para navegación. El SDK 10 compila estos archivos con el proyecto original. -->
+    <None Include="..\backend\Sande.Api\*.cs;..\backend\Sande.Api\*.csproj;..\backend\Sande.Api\*.http;..\backend\Sande.Api\appsettings.json;..\backend\global.json" Link="Sande.Api\%(Filename)%(Extension)" />
+    <None Include="..\database\*.sql;..\database\*.ps1" Link="SQL Server\%(Filename)%(Extension)" />
+    <None Include="..\tests\*.mjs;..\tests\*.sql" Link="Pruebas\%(Filename)%(Extension)" />
+    <None Include="..\VisualStudio2022.md;..\README.md;..\docs\openapi.json" Link="Documentación\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
