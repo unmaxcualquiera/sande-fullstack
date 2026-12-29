@@ -2,9 +2,33 @@
 
 Angular 21 consulta una API REST de ASP.NET Core 10. Solo la API accede a SQL Server. La entrega incluye una demo para SQL Server Express con datos sintéticos y una instalación independiente del módulo para un catálogo compatible. Los identificadores de RC506 reproducen la prueba técnica.
 
-## Iniciar la versión entregada
+## Ejecutar desde GitHub
 
-Extrae el ZIP completo y abre la carpeta **Sande**. Incluye el frontend compilado y la API publicada. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows. No necesita los paquetes de desarrollo de Angular.
+En Windows se necesitan Git, el SDK de .NET 10, Node.js 24, pnpm 11, SQL Server Express y `sqlcmd`. El ejemplo usa la instancia local `.\SQLEXPRESS03` con autenticación de Windows. Para otra instancia revisa [Base de datos local](#base-de-datos-local).
+
+Desde PowerShell, con permisos para crear la base local, ejecuta los siguientes comandos. Si descargaste el código fuente de GitHub como ZIP, descomprímelo y empieza en la carpeta que contiene este README, omitiendo los dos primeros comandos.
+
+```powershell
+git clone https://github.com/unmaxcualquiera/sande-fullstack.git
+Set-Location sande-fullstack
+.\database\Crear-Demo.ps1 -Servidor '.\SQLEXPRESS03'
+Set-Location backend
+dotnet restore Sande.slnx --locked-mode
+dotnet publish Sande.Api -c Release --no-restore -o ../demo/api
+Set-Location ../frontend
+pnpm install --frozen-lockfile
+pnpm build
+Set-Location ..
+.\Iniciar.cmd
+```
+
+Abre [el formulario](http://127.0.0.1:4200/) y [el contrato OpenAPI](http://127.0.0.1:5080/openapi/v1.json). Para trabajar en desarrollo, puedes iniciar el [backend](#backend-por-separado) y el [frontend](#frontend-por-separado) en dos consolas.
+
+En una demo nueva, busca **RC506** en la columna **Código N** de **RC506-O**, selecciona ENERPAC y confirma el guardado. El contador baja de seis a cinco y el destino acumula seis unidades. Para comprobar el flujo sin cambiar la demo, consulta [Ejecutar las pruebas](#ejecutar-las-pruebas).
+
+## Iniciar desde el paquete precompilado opcional
+
+Esta opción se aplica únicamente al paquete precompilado distribuido por separado. La descarga de código de GitHub requiere los pasos de compilación anteriores. Extrae el paquete y abre la carpeta **Sande**. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows.
 
 - **En un equipo nuevo**, prepara la base siguiendo [Base de datos local](#base-de-datos-local). El nombre de instancia predeterminado es `.\SQLEXPRESS03`. Si usas otra instancia, configura también la conexión de la API.
 - **En una instalación anterior**, sigue [Actualizar una demo existente](#actualizar-una-demo-existente). El instalador de datos conserva el procedimiento de las bases ya creadas.
@@ -30,7 +54,7 @@ Para un segundo ejemplo usa RC1010-O y RC1010. El destino comienza sin fila de e
 | [backend/Sande.Api/Sande.http](backend/Sande.Api/Sande.http) | Ejemplos de las cinco solicitudes. El POST modifica la base. |
 | [tests](tests) | Pruebas de integración y prueba opcional con Chrome. |
 
-El ZIP incluye `Sande.bundle` con el repositorio Git local y su historial. Para revisar el código desde un clon independiente, ejecuta `git clone ./Sande.bundle ../Sande-fuentes` en la carpeta extraída. Las compilaciones y los informes de la entrega quedan fuera del historial. Los cambios en la base de datos tampoco se guardan en Git.
+El paquete precompilado incluye `Sande.bundle` con el historial hasta la revisión compilada. Las compilaciones y los informes de la entrega quedan fuera del historial. Los cambios en la base de datos tampoco se guardan en Git.
 
 ## Preparar otra instalación
 
