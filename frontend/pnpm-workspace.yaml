@@ -1,0 +1,6 @@
+# En Windows x64 los paquetes nativos se distribuyen precompilados.
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
