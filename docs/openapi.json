@@ -1,0 +1,658 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Sande | Unificación de productos",
+    "description": "Catálogo local. Los filtros de tipo y situación se separan con comas.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5080/"
+    }
+  ],
+  "paths": {
+    "/api/proveedores": {
+      "get": {
+        "tags": [
+          "Sande.Api"
+        ],
+        "summary": "Busca hasta 50 proveedores por nombre, abreviación o RUT.",
+        "operationId": "Proveedores",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Proveedor"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/marcas": {
+      "get": {
+        "tags": [
+          "Sande.Api"
+        ],
+        "summary": "Filtra marcas por nombre y, opcionalmente, por proveedor.",
+        "operationId": "Marcas",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "idEntidad",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarcaDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/productos/consulta": {
+      "get": {
+        "tags": [
+          "Sande.Api"
+        ],
+        "summary": "Consulta el total y las filas del proveedor.",
+        "description": "El mínimo es inclusivo. Omite una lista para incluir todos sus valores. En la URL usa %23 para #.",
+        "operationId": "ConsultarProductos",
+        "parameters": [
+          {
+            "name": "idEntidad",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "marca",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "minClientes",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "tipos",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "situaciones",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consulta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/productos/principales/buscar": {
+      "get": {
+        "tags": [
+          "Sande.Api"
+        ],
+        "summary": "Busca hasta 25 destinos principales activos distintos del origen.",
+        "operationId": "Principales",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "excluirId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Principal"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/productos/unificar": {
+      "post": {
+        "tags": [
+          "Sande.Api"
+        ],
+        "summary": "Unifica todas las filas en una transacción y devuelve la cantidad procesada.",
+        "description": "Un conflicto de proveedor, destino o código absorbido devuelve 409 y revierte el lote completo.",
+        "operationId": "Unificar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Lote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Resultado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Consulta": {
+        "required": [
+          "total",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductoDto"
+            }
+          }
+        }
+      },
+      "Lote": {
+        "required": [
+          "unificaciones"
+        ],
+        "type": "object",
+        "properties": {
+          "unificaciones": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/Unificacion"
+            }
+          }
+        }
+      },
+      "MarcaDto": {
+        "required": [
+          "idMarca",
+          "marca"
+        ],
+        "type": "object",
+        "properties": {
+          "idMarca": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "marca": {
+            "type": "string"
+          }
+        }
+      },
+      "Principal": {
+        "required": [
+          "idProducto",
+          "codigo",
+          "code",
+          "proveedor",
+          "producto"
+        ],
+        "type": "object",
+        "properties": {
+          "idProducto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "proveedor": {
+            "type": "string"
+          },
+          "producto": {
+            "type": "string"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProductoDto": {
+        "required": [
+          "idProducto",
+          "idEntidad",
+          "seccion",
+          "categoria",
+          "codigo",
+          "code",
+          "producto",
+          "nClientes",
+          "tipo",
+          "situacion",
+          "fui",
+          "marca",
+          "stockTotal",
+          "codigoN"
+        ],
+        "type": "object",
+        "properties": {
+          "idProducto": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idEntidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "seccion": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "producto": {
+            "type": "string"
+          },
+          "nClientes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "tipo": {
+            "type": "string"
+          },
+          "situacion": {
+            "type": "string"
+          },
+          "fui": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "marca": {
+            "type": "string"
+          },
+          "stockTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "codigoN": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Proveedor": {
+        "required": [
+          "idEntidad",
+          "rut",
+          "abreviacion",
+          "razonSocial"
+        ],
+        "type": "object",
+        "properties": {
+          "idEntidad": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rut": {
+            "type": "string"
+          },
+          "abreviacion": {
+            "type": "string"
+          },
+          "razonSocial": {
+            "type": "string"
+          }
+        }
+      },
+      "Resultado": {
+        "required": [
+          "procesadas"
+        ],
+        "type": "object",
+        "properties": {
+          "procesadas": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "Unificacion": {
+        "required": [
+          "idProductoOrigen",
+          "idEntidadOrigen",
+          "idProductoDestino"
+        ],
+        "type": "object",
+        "properties": {
+          "idProductoOrigen": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idEntidadOrigen": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "idProductoDestino": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Sande.Api"
+    }
+  ]
+}

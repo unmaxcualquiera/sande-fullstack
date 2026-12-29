@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {"analytics": false},
+  "projects": {
+    "sande": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/sande",
+            "index": "src/index.html",
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.json",
+            "styles": ["src/styles.css"]
+          },
+          "configurations": {
+            "production": {
+              "outputHashing": "all",
+              "budgets": [
+                {"type":"initial","maximumWarning":"500kB","maximumError":"750kB"}
+              ]
+            },
+            "development": {"optimization": false, "sourceMap": true, "extractLicenses": false}
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {"proxyConfig": "proxy.conf.json"},
+          "configurations": {
+            "development": {"buildTarget": "sande:build:development"},
+            "production": {"buildTarget": "sande:build:production"}
+          },
+          "defaultConfiguration": "development"
+        }
+      }
+    }
+  }
+}

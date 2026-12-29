@@ -1,0 +1,23 @@
+@url = http://localhost:5080/api
+
+### Proveedor del ejemplo
+GET {{url}}/proveedores?q=OTERO
+
+### Marcas del proveedor
+GET {{url}}/marcas?q=ENER&idEntidad=10983
+
+### Filtrar las filas incluyendo la situación con almohadilla
+GET {{url}}/productos/consulta?idEntidad=10983&marca=ENERPAC&minClientes=0&tipos=G,P,R,S&situaciones=%23,A,C,D,I
+
+### Seleccionar el principal activo
+GET {{url}}/productos/principales/buscar?q=RC506&excluirId=675212
+
+### Al ejecutar esta solicitud se modifica SandeDemo de forma persistente.
+POST {{url}}/productos/unificar
+Content-Type: application/json
+
+{
+  "unificaciones": [
+    { "idProductoOrigen": 675212, "idEntidadOrigen": 10983, "idProductoDestino": 2142 }
+  ]
+}

@@ -1,0 +1,148 @@
+<header>
+  <div class="barra ancho">
+    <div class="logo">
+      <svg width="33" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true">
+        <path d="M2 9 17 1l15 8-15 8L2 9Z" fill="#5ee1c7"/>
+        <path d="m2 14 15 8 15-8v6l-15 8-15-8z" fill="#26baa6"/>
+        <path d="m2 24 15 8 15-8" stroke="#73ddd0" stroke-width="2.6"/>
+      </svg>Sande
+    </div>
+    <span class="modulo">Catálogo de productos</span>
+    <span class="local"><app-icono nombre="servidor"/>Demo local</span>
+  </div>
+</header>
+<main class="ancho">
+  <div class="titulo">
+    <div>
+      <h1>Unificación de productos</h1>
+      <p>Asigna el código principal en <b>Código N</b> para reunir los duplicados y transferir su stock.</p>
+    </div>
+    <div class="acciones">
+      @if(hayEdicion){<button type="button" class="texto" [disabled]="ocupado" (click)="revisar(true)">Descartar</button>}
+      <button class="primario" [disabled]="ocupado || !pendientes.length || !!impedimento" (click)="revisar()">
+        <app-icono nombre="guardar"/>{{guardando()?'Guardando…':'Guardar'}}
+        <span class="cantidad">{{pendientes.length}}</span>
+      </button>
+    </div>
+  </div>
+  <fieldset class="filtros panel" [disabled]="ocupado || hayEdicion" aria-label="Filtros de la consulta">
+    <div class="control">
+      <span>Proveedor</span>
+      <app-buscador modo="proveedor" etiqueta="Proveedor" pista="Buscar proveedor" [texto]="proveedor.texto"
+        [bloqueado]="ocupado || hayEdicion" (seleccion)="cambiarProveedor($event)"/>
+    </div>
+    <div class="control">
+      <span>Marca</span>
+      <app-buscador modo="marca" etiqueta="Marca" pista="Todas las marcas" [texto]="marca.texto"
+        [contexto]="proveedor.opcion?.id ?? 0" [bloqueado]="ocupado || hayEdicion"
+        (seleccion)="marca=$event;invalidar()"/>
+    </div>
+    <label class="control minimo">
+      <span>Mín. clientes</span>
+      <input type="number" min="0" step="1" max="2147483647" [(ngModel)]="minimo" (ngModelChange)="invalidar()">
+    </label>
+    <div class="control">
+      <span>Tipo</span>
+      <div class="grupo" role="group" aria-label="Tipo">
+        @for(t of tipos; track t){
+          <button type="button" [attr.aria-pressed]="tiposElegidos.has(t)" (click)="alternar(tiposElegidos,t)">{{t}}</button>
+        }
+      </div>
+    </div>
+    <div class="control">
+      <span>Situación</span>
+      <div class="grupo" role="group" aria-label="Situación">
+        @for(s of situaciones; track s){
+          <button type="button" [attr.aria-pressed]="situacionesElegidas.has(s)" (click)="alternar(situacionesElegidas,s)">{{s}}</button>
+        }
+      </div>
+    </div>
+    <button type="button" class="consultar" (click)="consultar()" [disabled]="filtroInvalido">
+      <app-icono nombre="buscar"/>{{cargando()?'Buscando…':'Consultar'}}
+    </button>
+  </fieldset>
+  @if(aviso()){<div role="status" class="mensaje exito"><app-icono nombre="bien"/>{{aviso()}}</div>}
+  @if(error()){
+    <div role="alert" class="mensaje alerta"><app-icono nombre="aviso"/>{{error()}}</div>
+  }
+  <section class="resultados panel" aria-label="Resultados" [attr.aria-busy]="ocupado">
+    <div class="resumen">
+      <h2>Productos <span>{{total()}}</span></h2>
+      @if(impedimento){
+        <span role="status" class="indicacion pendiente">{{impedimento}}</span>
+      } @else if(hayEdicion){
+        <span class="indicacion">Guarda o descarta los cambios para modificar los filtros.</span>
+      } @else if(consultado()){
+        <span class="indicacion">{{proveedor.texto}} <i>·</i> {{marca.texto || 'Todas las marcas'}}</span>
+      }
+    </div>
+    @if (filas().length) {
+      <div class="desplazar">
+        <table aria-label="Productos del proveedor">
+          <thead>
+            <tr>
+              <th>Sección</th><th>Categoría</th><th class="codigo"><span class="total">{{total()}}</span>Código</th>
+              <th>Code</th><th>Producto</th><th>Marca</th><th class="centro" title="Número de clientes">Clientes</th>
+              <th class="centro">Tipo</th><th class="centro">Situación</th><th title="Último ingreso (AAMM)">FUI</th>
+              <th class="centro">Stock</th><th class="edicion">Código N</th><th>Destino</th>
+            </tr>
+          </thead>
+          <tbody>
+          @for(f of filas(); track f.idProducto){
+            <tr [class.asignado]="f.destino.opcion">
+              <td data-campo="Sección">{{f.seccion}}</td><td data-campo="Categoría">{{f.categoria}}</td>
+              <td data-campo="Código" class="origen">{{f.codigo}}</td><td data-campo="Code">{{f.code}}</td>
+              <td data-campo="Producto" class="descripcion">{{f.producto}}</td><td data-campo="Marca">{{f.marca}}</td>
+              <td data-campo="Clientes" class="centro">{{f.nClientes}}</td>
+              <td data-campo="Tipo" class="centro"><span class="tipo">{{f.tipo}}</span></td>
+              <td data-campo="Situación" class="centro"><span class="situacion">{{f.situacion}}</span></td>
+              <td data-campo="FUI">{{f.fui || '—'}}</td><td data-campo="Stock" class="centro stock">{{f.stockTotal}}</td>
+              <td data-campo="Código N" class="editable">
+                <app-buscador modo="principal" [etiqueta]="'Código N de '+f.codigo" [contexto]="f.idProducto"
+                  [texto]="f.destino.texto" [valido]="!!f.destino.opcion" [bloqueado]="ocupado"
+                  [invalido]="!!f.destino.texto && !f.destino.opcion" (seleccion)="editar(f,$event)"/>
+              </td>
+              <td data-campo="Destino" class="destino">
+                @if(f.destino.opcion?.principal; as d){ <b [title]="d.producto">{{d.proveedor}}</b><small>{{d.code}}</small> }
+                @else {<span>—</span>}
+              </td>
+            </tr>
+          }
+          </tbody>
+        </table>
+      </div>
+      <div class="pie">
+        <span><b>FUI</b> Último ingreso (AAMM)</span>
+        <span><b>Stock</b> Suma de E, T2, T7 y L3</span>
+      </div>
+    } @else {
+      <div class="vacio" role="status">
+        <app-icono nombre="caja"/>
+        @if(cargando()){ Consultando productos… }
+        @else if(consultado()){ No hay productos para estos filtros. }
+        @else if(filtroInvalido){ Selecciona un proveedor y una marca válida u omítela. Indica el mínimo y al menos un tipo y una situación. }
+        @else { Pulsa Consultar para ver los productos. }
+      </div>
+    }
+  </section>
+</main>
+<dialog #confirmar aria-labelledby="pregunta">
+  <h2 id="pregunta">{{descartar?'¿Descartar los cambios?':'Confirmar unificación'}}</h2>
+  @if(descartar){<p>Se borrarán las asignaciones de esta consulta.</p>}
+  @else {
+    <p>El stock pasará a cada destino y los códigos de origen dejarán de aparecer en la consulta.</p>
+    <div class="revision">
+    @for(f of pendientes; track f.idProducto){
+      <div class="cambio">
+        <b>{{f.codigo}}</b><app-icono nombre="flecha"/>
+        <div><b>{{f.destino.texto}}</b> · {{f.destino.opcion?.principal?.proveedor}}<small>{{f.destino.opcion?.principal?.producto}}</small></div>
+        <span>{{f.stockTotal}} ud.</span>
+      </div>
+    }
+    </div>
+  }
+  <div class="acciones">
+    <button class="texto" autofocus (click)="confirmar.close()">Cancelar</button>
+    <button class="primario" (click)="aplicar()">{{descartar?'Descartar cambios':'Confirmar y guardar'}}</button>
+  </div>
+</dialog>

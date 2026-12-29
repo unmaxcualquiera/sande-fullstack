@@ -1,0 +1,13 @@
+**/node_modules/
+**/.angular/
+**/bin/
+**/obj/
+**/dist/
+.vs/
+.idea/
+*.user
+.env
+appsettings.*.local.json
+*.log
+test-results/
+demo/
