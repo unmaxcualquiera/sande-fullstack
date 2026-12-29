@@ -12,10 +12,12 @@ const servidor=process.env.SANDE_SERVIDOR || '.\\SQLEXPRESS03';
 assert.match(servidor,/^\.\\[a-zA-Z0-9_]+$/);
 const bd='SandePrueba_'+randomUUID().replaceAll('-','');
 const perfilPdf=process.argv.includes('--pdf');
+const real=process.argv.includes('--real');
+assert.ok(!(perfilPdf && real),'Elige un solo perfil por ejecución.');
 const api='http://127.0.0.1:15080';
 const webUrl='http://127.0.0.1:14200';
 const sql=(base,...args)=>execFileSync('sqlcmd',['-S',servidor,'-E','-C','-I','-b','-f','65001',
-  '-d',base,'-h','-1','-W',...args],{encoding:'utf8',windowsHide:true}).trim();
+  '-d',base,'-h','-1','-W',...args],{cwd:raiz+'database',encoding:'utf8',windowsHide:true}).trim();
 const q=consulta=>sql(bd,'-Q','SET NOCOUNT ON; '+consulta);
 const consultar=(ruta,estado=200)=>peticion(ruta,undefined,estado);
 async function peticion(ruta,body,estado){
@@ -29,7 +31,7 @@ const fila=(idProductoOrigen,idProductoDestino,idEntidadOrigen=10983)=>({idProdu
 const base='productos/consulta?idEntidad=10983&marca=ENERPAC';
 const ejemplo=fila(675212,2142);
 const stock=(id,e,t2,t7,l3)=>assert.equal(q('SELECT COUNT(*) FROM dbo.tfc_vista_maestro_productos_stock WHERE id_producto='+id+
-  ' AND stocke='+e+' AND stockt2='+t2+' AND stockt7='+t7+' AND stockl3='+l3),'1');
+  ' AND ISNULL(stocke,0)='+e+' AND ISNULL(stockt2,0)='+t2+' AND ISNULL(stockt7,0)='+t7+' AND ISNULL(stockl3,0)='+l3),'1');
 const campos=(obj,nombres)=>assert.deepEqual(Object.keys(obj).sort(),nombres.split(' ').sort());
 // Estos cambios se limitan al catálogo temporal creado por esta prueba.
 function prepararFloat(){
@@ -41,14 +43,73 @@ function quitarAliasMarca(){
   q("DECLARE @v nvarchar(max)=OBJECT_DEFINITION(OBJECT_ID('dbo.tfc_vista_maestro_productos')); SET @v=REPLACE(REPLACE(@v,'CREATE VIEW','ALTER VIEW'),', m.MAR_Codigo AS id_marca',''); EXEC sp_executesql @v;");
   assert.equal(q("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.tfc_vista_maestro_productos') AND name='id_marca'"),'0');
 }
+function instalarSobreCatalogo(){
+  sql(bd,'-i',raiz+'tests/catalogo-real.sql');
+  const modulo="SELECT COUNT(*) FROM sys.procedures WHERE object_id=OBJECT_ID('dbo.Sande_Unificar') AND TYPE_ID('dbo.SandeUnificaciones') IS NOT NULL";
+  assert.equal(q(modulo),'0');
+  assert.equal(q("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.tfc_vista_maestro_productos') AND name IN ('activo','id_prioridad')"),'0');
+  assert.equal(q('SELECT COUNT(*) FROM dbo.Productos WHERE activo=1'),'0');
+  assert.equal(q('SELECT COUNT(*) FROM dbo.tfc_vista_maestro_productos_stock WHERE id_producto=2142 AND stocke IS NULL'),'1');
+  const estado=['Productos','entidad','marcas','tfc_productos_rgb','tfc_vista_maestro_productos_stock',
+    'TFC_Productos_Agrupados_RGB','TFC_Productos_Agrupados_Finales_RGB'].map(t=>
+    "SELECT '"+t+"',COUNT(*),CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo."+t).join(' UNION ALL ')+' ORDER BY 1';
+  const antes=q(estado);
+  // Un contrato ajeno debe detener la instalación sin reemplazar el tipo.
+  q('CREATE TYPE dbo.SandeUnificaciones AS TABLE (otro int NOT NULL)');
+  assert.throws(()=>sql(bd,'-i','Instalar-Modulo.sql'),err=>err.status!==0 && err.stdout.includes('contrato incompatible'));
+  assert.equal(q("SELECT COUNT(*) FROM sys.table_types t JOIN sys.columns c ON c.object_id=t.type_table_object_id WHERE t.name='SandeUnificaciones' AND c.name='otro'"),'1');
+  assert.equal(q(modulo),'0');
+  q('DROP TYPE dbo.SandeUnificaciones');
+  console.log('OK  El instalador detectó y conservó un tipo de lote incompatible.');
+  for(let i=0;i<2;i++){
+    sql(bd,'-i','Instalar-Modulo.sql');
+    assert.equal(q(modulo),'1');
+    assert.equal(q(estado),antes);
+  }
+  console.log('OK  Catálogo sintético sin activo ni prioridad en la vista, stock float nullable y sin módulo previo.');
+  console.log('OK  Instalación y reinstalación del tipo y el procedimiento sin alterar los datos de siete tablas.');
+}
+async function validarCatalogo(){
+  const buscar=()=>consultar('productos/principales/buscar?q=RC506&excluirId=675212');
+  const valido=async()=> (await buscar()).some(x=>x.idProducto===2142);
+  assert.ok(await valido());
+  assert.equal((await consultar('proveedores?q=Suministros'))[0].abreviacion,'Suministros del Sur Demo');
+  assert.equal((await consultar(base)).items.find(x=>x.idProducto===675213).idEntidad,10983);
+  assert.equal(q('SELECT id_entidad FROM dbo.tfc_productos_rgb WHERE id_producto_s=675213'),'12003');
+  await enviar([fila(675213,2143,12003)],409);
+  q('UPDATE dbo.Productos SET activo=0 WHERE ID_Producto=2142');
+  assert.ok(!await valido());
+  await enviar([ejemplo],409);
+  q("UPDATE dbo.Productos SET activo=1,ID_Situacion='X' WHERE ID_Producto=2142");
+  assert.ok(!await valido());
+  await enviar([ejemplo],409);
+  q("UPDATE dbo.Productos SET ID_Situacion='S' WHERE ID_Producto=2142");
+  assert.ok(await valido());
+  q("UPDATE dbo.Productos SET activo=NULL WHERE ID_Producto=2142; UPDATE dbo.tfc_productos_rgb SET codigo_prod_p=NULL WHERE id_producto_s=2142");
+  assert.ok(!await valido());
+  await enviar([ejemplo],409);
+  q("UPDATE dbo.tfc_productos_rgb SET codigo_prod_p='RC-506' WHERE id_producto_s=2142");
+  console.log('OK  Búsqueda y guardado admiten NULL, excluyen 0 y rechazan destinos ocultos o sin código de proveedor.');
+  for (const id of [2142,675212]) {
+    q("INSERT dbo.tfc_productos_rgb(id_entidad,codigo_prod_p,id_producto_a,id_producto_s,id_prioridad,precio) VALUES(12001,'AMBIGUO',"+id+','+id+',1,50)');
+    if (id===2142) assert.ok(!await valido());
+    await enviar([ejemplo],409);
+    await enviar([ejemplo,fila(675213,999999)],409);
+    stock(675212,3,1,0,0);
+    q("DELETE FROM dbo.tfc_productos_rgb WHERE codigo_prod_p='AMBIGUO' AND id_producto_s="+id);
+  }
+  assert.ok(await valido());
+  console.log('OK  Se rechazaron principales ambiguos en ambos extremos y un lote con un destino ausente.');
+}
 let creada=false, proceso, web;
 try {
   assert.equal(await fetch(api).catch(()=>null),null,'El puerto 15080 debe estar libre.');
   sql('master','-Q','CREATE DATABASE ['+bd+']');
   creada=true;
-  for (const archivo of ['01_modelo','02_unificar','03_datos'])
+  for (const archivo of (real ? ['01_modelo','03_datos'] : ['01_modelo','02_unificar','03_datos']))
     sql(bd,'-i',raiz+'database/'+archivo+'.sql');
-  if(perfilPdf){
+  if(real) instalarSobreCatalogo();
+  else if(perfilPdf){
     prepararFloat();
     q('ALTER TABLE dbo.tfc_productos_rgb ALTER COLUMN precio float NOT NULL');
     quitarAliasMarca();
@@ -74,6 +135,7 @@ try {
   assert.equal(otero.idEntidad,10983);
   campos(otero,'idEntidad rut abreviacion razonSocial');
   campos((await consultar('marcas?q=ENER'))[0],'idMarca marca');
+  assert.equal((await consultar('marcas?q=ENER&idEntidad=10983'))[0].idMarca,real ? 86 : 10);
   assert.deepEqual((await consultar('marcas?idEntidad=10983')).map(x=>x.marca),['BOSCH','ENERPAC']);
   const inicial=await consultar(base);
   campos(inicial,'total items');
@@ -100,6 +162,7 @@ try {
   assert.equal(opciones[0].proveedor,'ENERPAC');
   assert.ok(!opciones.some(x=>[675212,2149,675221].includes(x.idProducto)));
   console.log('OK  Cinco rutas OpenAPI, contratos JSON, 20 pares tipo/situación, filtros combinados y destino válido.');
+  if(real) await validarCatalogo();
   stock(675212,3,1,0,0);
   stock(2142,0,0,2,0);
   for(const lote of [[],[null],[ejemplo,ejemplo],[fila(675212,675212)],[fila(675212,675213),fila(675213,2143)]])
@@ -128,6 +191,7 @@ try {
   await enviar([ejemplo],409);
   assert.equal((await consultar(base)).total,5);
   stock(675212,0,0,0,0);
+  assert.equal(q('SELECT COUNT(*) FROM dbo.tfc_vista_maestro_productos_stock WHERE id_producto=675212 AND stocke=0 AND stockt2=0 AND stockt7=0 AND stockl3=0'),'1');
   stock(2142,3,1,2,0);
   assert.equal(q("SELECT COUNT(*) FROM dbo.tfc_productos_rgb WHERE id_entidad=10983 AND precio=125000 AND id_prioridad=2 AND codigo_prod_p='RC-506' AND id_producto_a=2142 AND id_producto_s=2142"),'1');
   assert.equal(q("SELECT COUNT(*) FROM dbo.tfc_productos_rgb WHERE id_entidad=12000 AND precio=94000 AND id_prioridad=1 AND codigo_prod_p='RC-506' AND id_producto_a=2142 AND id_producto_s=2142"),'1');
@@ -139,6 +203,11 @@ try {
   assert.equal((await enviar([fila(675213,2143),fila(675214,2143),fila(675216,2146)])).procesadas,3);
   assert.equal(q('SELECT COUNT(*) FROM dbo.TFC_Productos_Agrupados_Finales_RGB WHERE id_producto=675213 AND id_producto_madre=2143'),'1');
   stock(2143,1,2,3,4);
+  if(real){
+    assert.equal(q("SELECT COUNT(*) FROM dbo.tfc_productos_rgb WHERE id_entidad=12003 AND id_prioridad=2 AND id_producto_a=2143 AND id_producto_s=2143 AND codigo_prod_p='RC-1010' AND precio=32000"),'1');
+    assert.equal(q("SELECT COUNT(*) FROM dbo.tfc_productos_rgb WHERE id_entidad=10983 AND id_producto_s=2143 AND id_prioridad=2"),'1');
+    console.log('OK  El ID visible 10983 resolvió la sucursal física 12003, conservando entidad y precio.');
+  }
   assert.equal(q('SELECT COUNT(*) FROM dbo.tfc_vista_maestro_productos_stock WHERE id_producto=2146'),'0');
   console.log('OK  Destino compartido sin fila de stock y origen sin existencias.');
   const simultanea=()=>fetch(api+'/api/productos/unificar',{method:'POST',
@@ -155,7 +224,7 @@ try {
     assert.equal((await consultar('productos/consulta?idEntidad=10983')).total,0);
     console.log('OK  Guardado de dos filas desde Angular en un POST, contador y saldos verificados.');
   }
-  if(!perfilPdf) prepararFloat();
+  if(!perfilPdf && !real) prepararFloat();
   q('UPDATE dbo.tfc_vista_maestro_productos_stock SET stocke=0.00001,stockt2=0,stockt7=0,stockl3=0 WHERE id_producto=675219');
   const sur=await consultar('productos/consulta?idEntidad=12001&marca=ENERPAC');
   assert.equal(sur.items.find(x=>x.idProducto===675219).stockTotal,0.00001);
@@ -163,10 +232,10 @@ try {
   stock(675219,0,0,0,0);
   assert.equal(q('SELECT COUNT(*) FROM dbo.tfc_vista_maestro_productos_stock WHERE id_producto=2142 AND ABS(stocke-3.00001)<1E-10 AND stockt2=1 AND stockt7=2 AND stockl3=0'),'1');
   console.log('OK  Consulta con stock float y transferencia de una fracción de 0,00001.');
-  if(!perfilPdf) quitarAliasMarca();
+  if(!perfilPdf && !real) quitarAliasMarca();
   assert.deepEqual((await consultar('marcas?idEntidad=12000')).map(x=>x.marca),['ENERPAC']);
   assert.deepEqual((await consultar('marcas?idEntidad=12001')).map(x=>x.marca),['RIDGID']);
-  console.log('OK  Marcas por proveedor con una vista sin id_marca.');
+  console.log(real?'OK  Marcas por proveedor en la vista normalizada.':'OK  Marcas por proveedor con una vista sin id_marca.');
 } finally {
   web?.close();
   web?.closeAllConnections();

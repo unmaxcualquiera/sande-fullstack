@@ -33,9 +33,9 @@
     </div>
     <div class="control">
       <span>Marca</span>
-      <app-buscador modo="marca" etiqueta="Marca" pista="Todas las marcas" [texto]="marca.texto"
+      <app-buscador modo="marca" etiqueta="Marca" pista="Todas las marcas" [texto]="marca"
         [contexto]="proveedor.opcion?.id ?? 0" [bloqueado]="ocupado || hayEdicion"
-        (seleccion)="marca=$event;invalidar()"/>
+        (seleccion)="cambiarMarca($event)"/>
     </div>
     <label class="control minimo">
       <span>Mín. clientes</span>
@@ -73,7 +73,7 @@
       } @else if(hayEdicion){
         <span class="indicacion">Guarda o descarta los cambios para modificar los filtros.</span>
       } @else if(consultado()){
-        <span class="indicacion">{{proveedor.texto}} <i>·</i> {{marca.texto || 'Todas las marcas'}}</span>
+        <span class="indicacion">{{proveedor.texto}} <i>·</i> {{marca || 'Todas las marcas'}}</span>
       }
     </div>
     @if (filas().length) {
@@ -88,7 +88,7 @@
             </tr>
           </thead>
           <tbody>
-          @for(f of filas(); track f.idProducto){
+          @for(f of filas(); track f.clave){
             <tr [class.asignado]="f.destino.opcion">
               <td data-campo="Sección">{{f.seccion}}</td><td data-campo="Categoría">{{f.categoria}}</td>
               <td data-campo="Código" class="origen">{{f.codigo}}</td><td data-campo="Code">{{f.code}}</td>
@@ -132,7 +132,7 @@
   @else {
     <p>El stock pasará a cada destino y los códigos de origen dejarán de aparecer en la consulta.</p>
     <div class="revision">
-    @for(f of pendientes; track f.idProducto){
+    @for(f of pendientes; track f.clave){
       <div class="cambio">
         <b>{{f.codigo}}</b><app-icono nombre="flecha"/>
         <div><b>{{f.destino.texto}}</b> · {{f.destino.opcion?.principal?.proveedor}}<small>{{f.destino.opcion?.principal?.producto}}</small></div>

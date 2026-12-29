@@ -16,7 +16,8 @@ public sealed class Catalogo(IConfiguration config)
     }
 
     public Task<List<Proveedor>> Proveedores(string q, CancellationToken ct) => Leer<Proveedor>("""
-        SELECT TOP (50) id_entidad IdEntidad, Gana_rut Rut, abreviacion Abreviacion, razon_social RazonSocial
+        SELECT TOP (50) id_entidad IdEntidad, Gana_rut Rut,
+            COALESCE(NULLIF(LTRIM(RTRIM(abreviacion)),''),razon_social) Abreviacion, razon_social RazonSocial
         FROM dbo.entidad WHERE Tipo=1 AND gana_secuencia='001'
           AND (CHARINDEX(@q,abreviacion)>0 OR CHARINDEX(@q,razon_social)>0 OR CHARINDEX(@q,Gana_rut)>0 OR @q='')
         ORDER BY abreviacion,id_entidad
@@ -44,17 +45,28 @@ public sealed class Catalogo(IConfiguration config)
             LEFT JOIN dbo.tfc_vista_maestro_productos_stock s ON s.id_producto=v.id_producto
             WHERE v.id_entidad=@IdEntidad AND (@Marca='' OR v.marca=@Marca)
               AND v.ncli>=@MinClientes AND v.tipo_producto IN @Tipos AND v.id_situacion IN @Situaciones
-            ORDER BY v.id_producto
+            ORDER BY v.id_producto,v.code
             """, filtro, ct);
         return new(items.Count, items);
     }
 
     public Task<List<Principal>> Principales(string q, int excluirId, CancellationToken ct) => Leer<Principal>("""
-        SELECT TOP (25) id_producto IdProducto, codigo_prod Codigo, code Code, brand Proveedor, descrip_prod Producto
-        FROM dbo.tfc_vista_maestro_productos
-        WHERE id_prioridad=1 AND activo=1 AND id_producto<>@excluirId
-          AND (CHARINDEX(@q,codigo_prod)>0 OR CHARINDEX(@q,code)>0 OR CHARINDEX(@q,descrip_prod)>0)
-        ORDER BY CASE WHEN codigo_prod=@q THEN 0 WHEN code=@q THEN 1 ELSE 2 END, codigo_prod
+        -- La vista ya filtra la prioridad, pero no la expone. Un destino debe
+        -- tener un solo vínculo principal. Mantener la regla de 02_unificar.sql.
+        WITH Principales AS (
+            SELECT id_producto_s FROM dbo.tfc_productos_rgb
+            WHERE id_prioridad=1 GROUP BY id_producto_s
+            HAVING COUNT_BIG(*)=1 AND NULLIF(LTRIM(RTRIM(MAX(codigo_prod_p))),'') IS NOT NULL
+        )
+        SELECT TOP (25) v.id_producto IdProducto, v.codigo_prod Codigo, v.code Code,
+            v.brand Proveedor, v.descrip_prod Producto
+        FROM dbo.tfc_vista_maestro_productos v
+        JOIN dbo.Productos p ON p.ID_Producto=v.id_producto
+        JOIN Principales r ON r.id_producto_s=v.id_producto
+        WHERE ISNULL(p.activo,1)=1 AND v.id_producto<>@excluirId
+          AND (CHARINDEX(@q,v.codigo_prod)>0 OR CHARINDEX(@q,v.code)>0 OR CHARINDEX(@q,v.descrip_prod)>0)
+        ORDER BY CASE WHEN v.codigo_prod=@q THEN 0 WHEN v.code=@q THEN 1 ELSE 2 END,
+                 v.codigo_prod,v.id_producto
         """, new { q, excluirId }, ct);
 
     public async Task<Resultado> Unificar(IEnumerable<Unificacion> lote, CancellationToken ct)

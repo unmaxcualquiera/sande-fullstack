@@ -1,13 +1,14 @@
 # Sande | Unificación de productos
 
-Dos aplicaciones independientes y un esquema SQL de demostración. Angular 21 consulta una API REST de ASP.NET Core 10. Solo la API accede a SQL Server Express. Los datos son locales y sintéticos. Los identificadores del ejemplo RC506 reproducen la prueba técnica.
+Angular 21 consulta una API REST de ASP.NET Core 10. Solo la API accede a SQL Server. La entrega incluye una demo para SQL Server Express con datos sintéticos y una instalación independiente del módulo para un catálogo compatible. Los identificadores de RC506 reproducen la prueba técnica.
 
 ## Iniciar la versión entregada
 
 Extrae el ZIP completo y abre la carpeta **Sande**. Incluye el frontend compilado y la API publicada. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows. No necesita los paquetes de desarrollo de Angular.
 
 - **En un equipo nuevo**, prepara la base siguiendo [Base de datos local](#base-de-datos-local). El nombre de instancia predeterminado es `.\SQLEXPRESS03`. Si usas otra instancia, configura también la conexión de la API.
-- **En una instalación anterior**, sigue [Actualizar una demo existente](#actualizar-una-demo-existente). El instalador de datos no reemplaza el procedimiento en bases ya creadas.
+- **En una instalación anterior**, sigue [Actualizar una demo existente](#actualizar-una-demo-existente). El instalador de datos conserva el procedimiento de las bases ya creadas.
+- **En una copia de un catálogo existente**, sigue [Instalar el módulo sin cargar la demo](#instalar-el-módulo-sin-cargar-la-demo).
 - **Si ya tienes la versión corregida**, continúa con la prueba. Una base donde se confirmó el caso RC506 mostrará cinco filas en lugar de seis.
 
 1. Ejecuta **Iniciar.cmd** desde la carpeta Sande. Mantén la consola abierta. Cuando diga que está listo, abre [la pantalla de productos](http://127.0.0.1:4200/). El lanzador usa Node.js y el runtime de ASP.NET Core 10. Si Node no está en PATH, busca el runtime local de Codex en Windows.
@@ -24,7 +25,7 @@ Para un segundo ejemplo usa RC1010-O y RC1010. El destino comienza sin fila de e
 | --- | --- |
 | [frontend](frontend) | Angular standalone, HttpClient, RxJS, controles de búsqueda, confirmación y revisión de lotes. |
 | [backend](backend) | Solución .NET 10, Minimal APIs, Dapper y Microsoft.Data.SqlClient. |
-| [database](database) | Esquema local, vista, tipo de tabla, procedimiento transaccional, datos y consulta de control. |
+| [database](database) | Esquema local, vista, instalador independiente, tipo de tabla, procedimiento transaccional, datos y consulta de control. |
 | [docs/openapi.json](docs/openapi.json) | Contrato OpenAPI exportado de la API en ejecución. |
 | [backend/Sande.Api/Sande.http](backend/Sande.Api/Sande.http) | Ejemplos de las cinco solicitudes. El POST modifica la base. |
 | [tests](tests) | Pruebas de integración y prueba opcional con Chrome. |
@@ -55,15 +56,34 @@ La confianza en el certificado local se limita al ejemplo. No hay contraseñas g
 
 ### Actualizar una demo existente
 
-La versión corregida usa el tipo de tabla `dbo.SandeUnificaciones` instalado por el script 01. En una demo anterior basta con detener su lanzador, extraer la nueva versión y ejecutar **solo el script 02** en la base correspondiente. Adapta el servidor a tu instalación.
+Detén el lanzador, extrae la versión actualizada y ejecuta el instalador desde la carpeta `database`. Adapta el nombre de instancia si corresponde.
 
 ```powershell
-sqlcmd -S '.\SQLEXPRESS03' -d SandeDemo -E -C -I -b -f 65001 -i .\database\02_unificar.sql
+Set-Location database
+sqlcmd -S '.\SQLEXPRESS03' -d SandeDemo -E -C -I -b -f 65001 -i .\Instalar-Modulo.sql
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo actualizar el procedimiento' }
+Set-Location ..
 .\Iniciar.cmd
 ```
 
 Esta actualización conserva las agrupaciones, los proveedores y las existencias. No cambia los tipos físicos de las columnas. En la demo decimal la capacidad sigue siendo de cuatro decimales. En una base con columnas float el procedimiento ya no reduce las cantidades a esa escala.
+
+### Instalar el módulo sin cargar la demo
+
+En una copia local del catálogo, sustituye `CatalogoPrueba` por la base de destino que ya contiene los datos. **No ejecutes 01_modelo.sql ni 03_datos.sql sobre un catálogo existente.** Desde la raíz del repositorio, usa la autenticación de Windows y un usuario con permiso para definir el módulo.
+
+```powershell
+Set-Location database
+sqlcmd -S '.\SQLEXPRESS03' -d CatalogoPrueba -E -C -I -b -f 65001 -i .\Instalar-Modulo.sql
+if ($LASTEXITCODE -ne 0) { throw 'El catálogo o el contrato de lote son incompatibles. Revisa el mensaje SQL.' }
+Set-Location ..
+$env:ConnectionStrings__Sande = 'Server=.\SQLEXPRESS03;Database=CatalogoPrueba;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+.\Iniciar.cmd
+```
+
+El instalador requiere modo SQLCMD y el directorio de trabajo `database` para incluir `02_unificar.sql`. Comprueba los campos necesarios con `SELECT TOP (0)` y abre una transacción. Crea `dbo.SandeUnificaciones` si falta, verifica sus tres enteros en orden y crea o actualiza `dbo.Sande_Unificar`. Si existe un tipo incompatible, la instalación se interrumpe sin sustituirlo. Puede repetirse sin recargar los datos. El guardado requiere ambos objetos instalados, permiso de ejecución y permisos de uso del tipo de tabla. La cuenta de la API debe poder consultar las tablas y la vista.
+
+La aplicación no instala objetos al arrancar ni lleva credenciales remotas. Los ejemplos de confianza en el certificado se limitan a Express local. En un entorno compartido, configura la conexión fuera del repositorio y utiliza un certificado validado. Si RC506-O ya se agrupó, queda oculto en la vista. El guardado desde la interfaz modifica la base seleccionada.
 
 ### Backend por separado
 
@@ -119,6 +139,13 @@ La API devuelve 400 para datos o lotes inválidos, 409 si el catálogo cambió o
 
 La vista local muestra una fila por código propio con proveedor principal y excluye hijos. En el ejemplo, el proveedor que se volverá secundario aún tiene prioridad 1 en su artículo de origen. El procedimiento conserva su precio, cambia su prioridad a 2 y dirige ambos ID al producto principal. El historial directo y la madre final se almacenan por separado. Los destinos que reciben varios orígenes acumulan las cantidades de todos ellos por bodega. Se rechazan orígenes repetidos y cadenas dentro del mismo lote para evitar ambigüedades.
 
+### Compatibilidad con el catálogo de la prueba
+
+- **Código N.** La búsqueda y el procedimiento exigen un destino visible en la vista maestra, con un solo principal en `tfc_productos_rgb` y código de proveedor informado. La vista puede omitir `activo`, `id_prioridad` e `id_marca`.
+- **Actividad.** Se consideran elegibles `Productos.activo = 1` y `NULL`. Se descarta `0`. Esta interpretación de `NULL` permite recuperar el destino RC506 observado en el catálogo de referencia. Es un supuesto que debe confirmar el responsable del catálogo. El mismo criterio se aplica en `Catalogo.cs` y `02_unificar.sql`.
+- **Identidad.** El cliente envía la entidad visible de secuencia 001. El servidor exige que la vista muestre ese origen y comprueba que el RUT corresponda al proveedor principal físico. Si la compra pertenece a otra sucursal, actualiza exclusivamente el vínculo físico y conserva su entidad, precio y fecha de precio. Una relación ambigua provoca HTTP 409 y revierte el lote.
+- **Filtros y saldos.** Se usan el tipo y la situación calculados por la vista. Las bodegas admiten valores decimales o float. Los saldos nulos cuentan como cero. La clave de marca se obtiene desde `Productos.ID_Marca`.
+
 ## Ejecutar las pruebas
 
 Las pruebas requieren Node.js 24, sqlcmd, acceso integrado a la instancia y permisos para crear y eliminar **su propia base temporal**. Cada ejecución crea SandePrueba_ más un identificador aleatorio y la retira al terminar. La API de prueba usa el puerto 15080 y el frontend de prueba el 14200. La prueba privilegia la compilación Release del proyecto si existe y en su defecto usa demo/api.
@@ -133,9 +160,16 @@ En otra instancia establece antes `$env:SANDE_SERVIDOR = '.\SQLEXPRESS'`. Para v
 npm install --prefix tests --no-save --package-lock=false playwright@1.62.1
 node tests/integracion.mjs --ui
 node tests/integracion.mjs --ui --pdf
+node tests/integracion.mjs --ui --real
 ```
 
-La primera ejecución usa la réplica decimal. La opción `--pdf` inicia las pruebas con las cuatro bodegas y el precio de tipo `float` y sin la columna adicional `id_marca` en la vista maestra. Las dos ejecuciones verifican el contrato OpenAPI, las 20 combinaciones de tipo y situación, los filtros, las exclusiones y el caso RC506. También comprueban reversión completa, concurrencia, agrupaciones previas, destino sin stock, traspaso de 0,00001 en float y búsqueda de marcas sin ese alias.
+| Perfil local | Diferencias que comprueba |
+| --- | --- |
+| Predeterminado | Demo con existencias decimales, actividad explícita y clave de principal única. |
+| `--pdf` | Existencias y precio float, vista sin el campo adicional id_marca. |
+| `--real` | Catálogo sintético con existencias float anulables, activo nulo o cero, vista sin activo ni prioridad, entidades por sucursal y principales ambiguos. Incluye una instalación desde cero y una reinstalación del módulo sobre datos existentes. |
+
+Las tres variantes usan únicamente una instancia local y datos de prueba. Comprueban el contrato OpenAPI, las 20 combinaciones de tipo y situación, los filtros, las exclusiones, el caso RC506, la reversión completa, la concurrencia, las agrupaciones previas, un destino sin stock y el traspaso de 0,00001 en float.
 
 La opción `--ui` agrega pruebas en Chrome de escritorio y vista móvil, selección con teclado, cancelación, guardado y actualización del total. Además verifica que Angular envía dos asignaciones en una sola solicitud y contrasta el stock de ambas en SQL Server.
 
@@ -143,4 +177,4 @@ La opción `--ui` agrega pruebas en Chrome de escritorio y vista móvil, selecci
 
 Se diseñó para una empresa y una relación principal por producto. Los códigos propios del proveedor se listan con prioridad 1 antes de la absorción, como en el caso del enunciado. Una relación ya secundaria no se propone como nuevo origen. El sistema impide agrupar un código consigo mismo y permite códigos distintos de un mismo proveedor.
 
-La API admite columnas de stock decimales o float. El filtro de marcas obtiene la clave mediante `Productos.ID_Marca`. La prueba local presupone una tabla de stock escribible y una vista maestra con identificadores de producto y entidad, prioridad, estado activo y los campos de la grilla. Antes de usar otro catálogo hay que validar esas columnas, sus claves por empresa, los permisos y la política para saldos negativos. La demo está limitada al equipo local. Para exponerla a usuarios compartidos faltan autenticación, permisos por operación, auditoría y configuración del entorno de despliegue.
+La prueba reproduce localmente las diferencias de esquema observadas. No certifica permisos ni escrituras en un servidor remoto. Requiere una tabla de stock escribible y claves únicas por producto en stock y agrupaciones. Antes de usar otro catálogo hay que validar sus claves por empresa, los permisos y la política para saldos negativos. La demo está limitada al equipo local. Para exponerla a usuarios compartidos faltan autenticación, permisos por operación, auditoría y configuración del entorno de despliegue.

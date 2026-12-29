@@ -6,7 +6,7 @@ import { BuscadorComponent } from './buscador.component';
 import { CatalogoService, Producto, Seleccion } from './catalogo.service';
 import { IconoComponent } from './icono.component';
 
-interface Fila extends Producto { destino: Seleccion; }
+interface Fila extends Producto { destino: Seleccion; clave: string; }
 
 @Component({
   selector:'app-root',
@@ -17,7 +17,9 @@ export class AppComponent implements OnInit {
   private readonly api = inject(CatalogoService);
   @ViewChild('confirmar') confirmar!: ElementRef<HTMLDialogElement>;
   proveedor: Seleccion = {texto:'D-OTERO D',opcion:{id:10983,texto:'D-OTERO D',detalle:''}};
-  marca: Seleccion = {texto:'ENERPAC',opcion:{id:10,texto:'ENERPAC',detalle:''}};
+  // El contrato de consulta filtra por nombre. El ID de ENERPAC cambia entre catálogos.
+  marca = 'ENERPAC';
+  private marcaInvalida = false;
   readonly tipos = ['G','P','R','S'];
   readonly situaciones = ['#','A','C','D','I'];
   readonly tiposElegidos = new Set(this.tipos);
@@ -36,7 +38,7 @@ export class AppComponent implements OnInit {
   get hayEdicion() { return this.filas().some(f => !!f.destino.texto); }
   get ocupado() { return this.cargando() || this.guardando(); }
   get filtroInvalido() {
-    return !this.proveedor.opcion || (!!this.marca.texto && !this.marca.opcion) ||
+    return !this.proveedor.opcion || this.marcaInvalida ||
       this.minimo===null || this.minimo<0 || this.minimo>2147483647 || !Number.isInteger(this.minimo) ||
       !this.tiposElegidos.size || !this.situacionesElegidas.size;
   }
@@ -44,6 +46,8 @@ export class AppComponent implements OnInit {
     if (this.filas().some(f => f.destino.texto && !f.destino.opcion))
       return 'Selecciona un código de la lista o borra el texto pendiente.';
     const ids = new Set(this.pendientes.map(f => f.idProducto));
+    if (ids.size !== this.pendientes.length)
+      return 'Un mismo producto aparece en más de una fila seleccionada. Revisa su proveedor principal.';
     if (this.pendientes.some(f => ids.has(f.destino.opcion!.id)))
       return 'Un código de destino también figura como origen. Revisa las asignaciones.';
     return '';
@@ -57,7 +61,11 @@ export class AppComponent implements OnInit {
   }
   cambiarProveedor(valor:Seleccion) {
     this.proveedor=valor;
-    this.marca={texto:''};
+    this.cambiarMarca({texto:''});
+  }
+  cambiarMarca(valor:Seleccion) {
+    this.marca=valor.texto;
+    this.marcaInvalida=!!valor.texto && !valor.opcion;
     this.invalidar();
   }
   alternar(lista:Set<string>, valor:string) {
@@ -83,10 +91,12 @@ export class AppComponent implements OnInit {
     if (!trasGuardar) this.aviso.set('');
     try {
       const resultado=await firstValueFrom(this.api.consultar({
-        idEntidad:this.proveedor.opcion!.id,marca:this.marca.texto,minClientes:this.minimo!,
+        idEntidad:this.proveedor.opcion!.id,marca:this.marca,minClientes:this.minimo!,
         tipos:[...this.tiposElegidos].join(','),situaciones:[...this.situacionesElegidas].join(',')
       }));
-      this.filas.set(resultado.items.map(x => ({...x,destino:{texto:''}})));
+      this.filas.set(resultado.items.map((x,i) => ({
+        ...x, destino:{texto:''}, clave:[x.idProducto,x.idEntidad,i].join('/')
+      })));
       this.total.set(resultado.total);
       this.consultado.set(true);
     } catch(e) {

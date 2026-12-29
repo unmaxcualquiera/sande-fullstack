@@ -69,8 +69,4 @@ JOIN dbo.tfc_productos_rgb r ON r.id_producto_s=p.ID_Producto AND r.id_prioridad
 JOIN dbo.entidad e ON e.id_entidad=r.id_entidad
 WHERE NOT EXISTS (SELECT 1 FROM dbo.TFC_Productos_Agrupados_RGB a WHERE a.id_producto=p.ID_Producto);
 GO
-CREATE TYPE dbo.SandeUnificaciones AS TABLE (
-    idProductoOrigen int NOT NULL, idEntidadOrigen int NOT NULL, idProductoDestino int NOT NULL
-);
-GO
 COMMIT;
