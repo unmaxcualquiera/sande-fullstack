@@ -2,9 +2,13 @@
 
 Dos aplicaciones independientes y un esquema SQL de demostración. Angular 21 consulta una API REST de ASP.NET Core 10. Solo la API accede a SQL Server Express. Los datos son locales y sintéticos. Los identificadores del ejemplo RC506 reproducen la prueba técnica.
 
-## Probar en este equipo
+## Iniciar la versión entregada
 
-La base **SandeDemo** ya está preparada en **.\\SQLEXPRESS03** con autenticación de Windows. La carpeta de entrega y el ZIP incluyen las compilaciones. Si recibiste el ZIP, extráelo completo antes de iniciar.
+Extrae el ZIP completo y abre la carpeta **Sande**. Incluye el frontend compilado y la API publicada. La vista previa requiere Node.js 24, ASP.NET Core Runtime 10 y una instancia de SQL Server Express con autenticación de Windows. No necesita los paquetes de desarrollo de Angular.
+
+- **En un equipo nuevo**, prepara la base siguiendo [Base de datos local](#base-de-datos-local). El nombre de instancia predeterminado es `.\SQLEXPRESS03`. Si usas otra instancia, configura también la conexión de la API.
+- **En una instalación anterior**, sigue [Actualizar una demo existente](#actualizar-una-demo-existente). El instalador de datos no reemplaza el procedimiento en bases ya creadas.
+- **Si ya tienes la versión corregida**, continúa con la prueba. Una base donde se confirmó el caso RC506 mostrará cinco filas en lugar de seis.
 
 1. Ejecuta **Iniciar.cmd** desde la carpeta Sande. Mantén la consola abierta. Cuando diga que está listo, abre [la pantalla de productos](http://127.0.0.1:4200/). El lanzador usa Node.js y el runtime de ASP.NET Core 10. Si Node no está en PATH, busca el runtime local de Codex en Windows.
 2. La consulta inicial usa **D-OTERO D** y **ENERPAC**. Verás seis filas en la base recién creada.
@@ -25,6 +29,8 @@ Para un segundo ejemplo usa RC1010-O y RC1010. El destino comienza sin fila de e
 | [backend/Sande.Api/Sande.http](backend/Sande.Api/Sande.http) | Ejemplos de las cinco solicitudes. El POST modifica la base. |
 | [tests](tests) | Pruebas de integración y prueba opcional con Chrome. |
 
+El ZIP incluye `Sande.bundle` con el repositorio Git local y su historial. Para revisar el código desde un clon independiente, ejecuta `git clone ./Sande.bundle ../Sande-fuentes` en la carpeta extraída. Las compilaciones y los informes de la entrega quedan fuera del historial. Los cambios en la base de datos tampoco se guardan en Git.
+
 ## Preparar otra instalación
 
 Se probó en Windows con SQL Server Express 16, cliente sqlcmd, Windows integrado, SDK .NET 10.0.403, Node.js 24 y pnpm 11. Para compilar se requieren los SDK y para la vista previa compilada bastan los runtimes de ASP.NET Core 10 y Node.js 24. Las instrucciones parten de la raíz del repositorio.
@@ -39,13 +45,25 @@ En PowerShell ejecuta el siguiente comando con una cuenta que pueda crear la bas
 
 El instalador solo admite instancias locales con nombre. Crea una base nueva y ejecuta los archivos 01, 02 y 03 en orden. Si encuentra una instalación completa conserva los datos. Ante una base no reconocida se detiene. No ejecutes los scripts de creación sobre un catálogo existente.
 
-La API usa por defecto la instancia de este equipo. Para otra instancia, configura la variable en la misma consola antes de iniciar el backend o el lanzador.
+Para usar la instancia `.\SQLEXPRESS`, reemplaza también el nombre de instancia en el comando anterior y configura esta variable en la misma consola desde la que ejecutarás el backend o el lanzador.
 
 ```powershell
 $env:ConnectionStrings__Sande = 'Server=.\SQLEXPRESS;Database=SandeDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 ```
 
 La confianza en el certificado local se limita al ejemplo. No hay contraseñas guardadas ni conexión al servidor del enunciado. Si falta sqlcmd, los tres scripts pueden ejecutarse en orden desde SSMS en una base vacía creada para la demo.
+
+### Actualizar una demo existente
+
+La versión corregida usa el tipo de tabla `dbo.SandeUnificaciones` instalado por el script 01. En una demo anterior basta con detener su lanzador, extraer la nueva versión y ejecutar **solo el script 02** en la base correspondiente. Adapta el servidor a tu instalación.
+
+```powershell
+sqlcmd -S '.\SQLEXPRESS03' -d SandeDemo -E -C -I -b -f 65001 -i .\database\02_unificar.sql
+if ($LASTEXITCODE -ne 0) { throw 'No se pudo actualizar el procedimiento' }
+.\Iniciar.cmd
+```
+
+Esta actualización conserva las agrupaciones, los proveedores y las existencias. No cambia los tipos físicos de las columnas. En la demo decimal la capacidad sigue siendo de cuatro decimales. En una base con columnas float el procedimiento ya no reduce las cantidades a esa escala.
 
 ### Backend por separado
 
@@ -112,12 +130,17 @@ node tests/integracion.mjs
 En otra instancia establece antes `$env:SANDE_SERVIDOR = '.\SQLEXPRESS'`. Para verificar también la pantalla, con Google Chrome instalado y el frontend compilado, puedes instalar Playwright en tests y ejecutar la variante completa.
 
 ```powershell
-npm install --prefix tests --no-save --package-lock=false playwright
+npm install --prefix tests --no-save --package-lock=false playwright@1.62.1
 node tests/integracion.mjs --ui
+node tests/integracion.mjs --ui --pdf
 ```
 
-Se verifican filtros y exclusiones, lote inválido, destino inactivo, autoagrupación, proveedor incorrecto, hijos históricos, suma por bodega, destino nuevo, envío doble concurrente y reversión ante un fallo inducido al final del procedimiento. La prueba de interfaz cubre búsqueda, selección por teclado, cancelación, confirmación y actualización de la grilla.
+La primera ejecución usa la réplica decimal. La opción `--pdf` inicia las pruebas con las cuatro bodegas y el precio de tipo `float` y sin la columna adicional `id_marca` en la vista maestra. Las dos ejecuciones verifican el contrato OpenAPI, las 20 combinaciones de tipo y situación, los filtros, las exclusiones y el caso RC506. También comprueban reversión completa, concurrencia, agrupaciones previas, destino sin stock, traspaso de 0,00001 en float y búsqueda de marcas sin ese alias.
+
+La opción `--ui` agrega pruebas en Chrome de escritorio y vista móvil, selección con teclado, cancelación, guardado y actualización del total. Además verifica que Angular envía dos asignaciones en una sola solicitud y contrasta el stock de ambas en SQL Server.
 
 ## Alcance de la demostración
 
-Se diseñó para una empresa y una relación principal por producto. Se usa una tabla de stock escribible y cantidades decimales en la réplica. Antes de integrar un catálogo real hay que contrastar las claves por empresa, los alias de la vista, la precisión, la escritura del stock y la política para saldos negativos. La demo está limitada al equipo local. Para exponerla a usuarios compartidos faltan autenticación, permisos por operación, auditoría y configuración del entorno de despliegue.
+Se diseñó para una empresa y una relación principal por producto. Los códigos propios del proveedor se listan con prioridad 1 antes de la absorción, como en el caso del enunciado. Una relación ya secundaria no se propone como nuevo origen. El sistema impide agrupar un código consigo mismo y permite códigos distintos de un mismo proveedor.
+
+La API admite columnas de stock decimales o float. El filtro de marcas obtiene la clave mediante `Productos.ID_Marca`. La prueba local presupone una tabla de stock escribible y una vista maestra con identificadores de producto y entidad, prioridad, estado activo y los campos de la grilla. Antes de usar otro catálogo hay que validar esas columnas, sus claves por empresa, los permisos y la política para saldos negativos. La demo está limitada al equipo local. Para exponerla a usuarios compartidos faltan autenticación, permisos por operación, auditoría y configuración del entorno de despliegue.

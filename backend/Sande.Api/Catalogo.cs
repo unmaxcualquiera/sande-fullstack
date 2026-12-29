@@ -27,7 +27,8 @@ public sealed class Catalogo(IConfiguration config)
         WHERE (@q='' OR CHARINDEX(@q,MAR_Descripcion)>0)
           AND (@idEntidad IS NULL OR EXISTS (
             SELECT 1 FROM dbo.tfc_vista_maestro_productos v
-            WHERE v.id_entidad=@idEntidad AND v.id_marca=m.MAR_Codigo))
+            JOIN dbo.Productos p ON p.ID_Producto=v.id_producto
+            WHERE v.id_entidad=@idEntidad AND p.ID_Marca=m.MAR_Codigo))
         ORDER BY MAR_Descripcion
         """, new { q, idEntidad }, ct);
 
@@ -37,7 +38,7 @@ public sealed class Catalogo(IConfiguration config)
             SELECT v.id_producto IdProducto, v.id_entidad IdEntidad, v.seccion Seccion, v.categoria Categoria,
                 v.codigo_prod Codigo, v.code Code, v.descrip_prod Producto, v.ncli NClientes,
                 v.tipo_producto Tipo, v.id_situacion Situacion, v.fib Fui, v.marca Marca,
-                COALESCE(s.stocke+s.stockt2+s.stockt7+s.stockl3,0) StockTotal,
+                COALESCE(s.stocke,0)+COALESCE(s.stockt2,0)+COALESCE(s.stockt7,0)+COALESCE(s.stockl3,0) StockTotal,
                 CAST(NULL AS nvarchar(15)) CodigoN
             FROM dbo.tfc_vista_maestro_productos v
             LEFT JOIN dbo.tfc_vista_maestro_productos_stock s ON s.id_producto=v.id_producto

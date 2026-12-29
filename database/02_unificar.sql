@@ -61,7 +61,8 @@ BEGIN
           FROM dbo.tfc_productos_rgb r JOIN #Cambios c ON r.id_producto_s=c.origen AND r.id_entidad=c.entidad;
         IF @@ROWCOUNT<>@n THROW 51001, 'Cambió la relación de proveedor. Actualiza la consulta.', 1;
         -- 4. Sumar por destino antes del UPDATE: dos orígenes pueden tener la misma madre.
-        SELECT c.origen,c.destino,s.stocke,s.stockt2,s.stockt7,s.stockl3
+        SELECT c.origen,c.destino,ISNULL(s.stocke,0) AS stocke,ISNULL(s.stockt2,0) AS stockt2,
+               ISNULL(s.stockt7,0) AS stockt7,ISNULL(s.stockl3,0) AS stockl3
           INTO #Movimiento
           FROM #Cambios c JOIN dbo.tfc_vista_maestro_productos_stock s WITH(UPDLOCK,HOLDLOCK)
             ON s.id_producto=c.origen
@@ -70,13 +71,15 @@ BEGIN
             SELECT DISTINCT m.destino,0,0,0,0 FROM #Movimiento m
             WHERE NOT EXISTS(SELECT 1 FROM dbo.tfc_vista_maestro_productos_stock s WITH(UPDLOCK,HOLDLOCK)
                              WHERE s.id_producto=m.destino);
-        ;WITH Totales AS (
-            SELECT destino,CAST(SUM(stocke) AS decimal(19,4)) e,CAST(SUM(stockt2) AS decimal(19,4)) t2,
-                   CAST(SUM(stockt7) AS decimal(19,4)) t7,CAST(SUM(stockl3) AS decimal(19,4)) l3
-            FROM #Movimiento GROUP BY destino
-        )
-        UPDATE s SET stocke=s.stocke+t.e, stockt2=s.stockt2+t.t2, stockt7=s.stockt7+t.t7, stockl3=s.stockl3+t.l3
-          FROM dbo.tfc_vista_maestro_productos_stock s JOIN Totales t ON s.id_producto=t.destino;
+        -- Heredar el tipo de cada bodega. No limitar la suma a cuatro decimales
+        -- si el catálogo usa float, ni perder escala al añadir SUM(decimal) al saldo.
+        SELECT TOP (0) destino,stocke,stockt2,stockt7,stockl3 INTO #Totales FROM #Movimiento;
+        INSERT #Totales(destino,stocke,stockt2,stockt7,stockl3)
+            SELECT destino,SUM(stocke),SUM(stockt2),SUM(stockt7),SUM(stockl3)
+            FROM #Movimiento GROUP BY destino;
+        UPDATE s SET stocke=ISNULL(s.stocke,0)+t.stocke, stockt2=ISNULL(s.stockt2,0)+t.stockt2,
+                     stockt7=ISNULL(s.stockt7,0)+t.stockt7, stockl3=ISNULL(s.stockl3,0)+t.stockl3
+          FROM dbo.tfc_vista_maestro_productos_stock s JOIN #Totales t ON s.id_producto=t.destino;
         UPDATE s SET stocke=0,stockt2=0,stockt7=0,stockl3=0
           FROM dbo.tfc_vista_maestro_productos_stock s JOIN #Movimiento m ON s.id_producto=m.origen;
         COMMIT;

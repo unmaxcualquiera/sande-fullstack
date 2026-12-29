@@ -21,6 +21,13 @@ export async function probarPantalla(url) {
     const campo=nombre=>page.getByRole('combobox',{name:nombre,exact:true});
     await esperar(6);
     assert.equal(await filas.first().locator('.stock').innerText(),'4');
+    assert.equal(await page.locator('tbody input').count(),6);
+    assert.equal(await page.locator('thead .codigo .total').innerText(),'6');
+    assert.deepEqual(await page.locator('thead th').allInnerTexts(),[
+      'SECCIÓN','CATEGORÍA','6\nCÓDIGO','CODE','PRODUCTO','MARCA','CLIENTES',
+      'TIPO','SITUACIÓN','FUI','STOCK','CÓDIGO N','DESTINO'
+    ]);
+    assert.equal(await filas.first().locator('.origen').evaluate(e=>getComputedStyle(e).color),'rgb(18, 98, 170)');
     await captura('inicio');
     await page.setViewportSize({width:390,height:844});
     await captura('movil');
@@ -45,6 +52,7 @@ export async function probarPantalla(url) {
     await captura('autocompletar');
     await destino.press('Enter');
     assert.equal(await destino.inputValue(),'RC506');
+    await filas.first().locator('.destino').getByText('RC-506',{exact:true}).waitFor();
     await page.setViewportSize({width:1536,height:912});
     await page.waitForTimeout(170);
     await captura('seleccion');
@@ -61,5 +69,40 @@ export async function probarPantalla(url) {
     await captura('guardado');
     assert.deepEqual(errores,[]);
     console.log('OK  Angular en Chrome. Filtros, lista, teclado, cancelación, guardado y contador 6 → 5.');
+  } finally { await browser.close(); }
+}
+
+// Después del caso individual y las pruebas de API quedan RC104-O y GSB13-O.
+export async function probarLote(url) {
+  const { chromium }=createRequire(import.meta.url)('playwright');
+  const browser=await chromium.launch({channel:'chrome',headless:true});
+  try {
+    const page=await browser.newPage({viewport:{width:1536,height:900},locale:'es-CL'});
+    page.setDefaultTimeout(7000);
+    const peticiones=[];
+    page.on('request',r=>{
+      if (r.method()==='POST' && r.url().endsWith('/api/productos/unificar'))
+        peticiones.push(r.postDataJSON());
+    });
+    const boton=name=>page.getByRole('button',{name,exact:true});
+    await page.goto(url);
+    await page.getByRole('combobox',{name:'Código N de RC104-O'}).waitFor();
+    await boton('Borrar Marca').click();
+    await page.keyboard.press('Escape');
+    await boton('Consultar').click();
+    await page.getByRole('heading',{name:'Productos 2'}).waitFor();
+    for (const [codigo,proveedor] of [['RC104','ENERPAC'],['GSB13','BOSCH']]) {
+      await page.getByRole('combobox',{name:'Código N de '+codigo+'-O',exact:true}).fill(codigo);
+      await page.getByRole('option',{name:new RegExp('^'+codigo+'\\s*'+proveedor)}).click();
+    }
+    await boton('Guardar 2').click();
+    await boton('Confirmar y guardar').click();
+    await page.getByText('Se unificaron 2 productos.',{exact:true}).waitFor();
+    await page.getByText('No hay productos para estos filtros.',{exact:true}).waitFor();
+    assert.equal(await page.locator('.resumen h2 span').innerText(),'0');
+    assert.deepEqual(peticiones,[{unificaciones:[
+      {idProductoOrigen:675217,idEntidadOrigen:10983,idProductoDestino:2147},
+      {idProductoOrigen:675218,idEntidadOrigen:10983,idProductoDestino:2148}
+    ]}]);
   } finally { await browser.close(); }
 }
